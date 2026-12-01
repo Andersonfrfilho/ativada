@@ -8,7 +8,10 @@ export const TEST_SUBJECT = 'subject-0001';
 
 const SECONDS_PER_MINUTE = 60;
 
+export type TestSigningAlgorithm = 'RS256' | 'EdDSA';
+
 export type TestSigningKey = {
+  readonly algorithm: TestSigningAlgorithm;
   readonly keyId: string;
   readonly privateKey: CryptoKey;
   readonly publicJwk: JWK;
@@ -22,10 +25,18 @@ export type SignTestTokenParams = {
   readonly lifetimeSeconds?: number;
 };
 
-export async function createTestSigningKey(keyId: string): Promise<TestSigningKey> {
-  const { publicKey, privateKey } = await generateKeyPair('RS256', { extractable: true });
+export async function createTestSigningKey(
+  keyId: string,
+  algorithm: TestSigningAlgorithm = 'RS256',
+): Promise<TestSigningKey> {
+  const { publicKey, privateKey } = await generateKeyPair(algorithm, { extractable: true });
   const publicJwk = await exportJWK(publicKey);
-  return { keyId, privateKey, publicJwk: { ...publicJwk, kid: keyId, alg: 'RS256', use: 'sig' } };
+  return {
+    algorithm,
+    keyId,
+    privateKey,
+    publicJwk: { ...publicJwk, kid: keyId, alg: algorithm, use: 'sig' },
+  };
 }
 
 export function buildDefaultClaims(): Record<string, unknown> {
@@ -55,7 +66,7 @@ export async function signTestToken(params: SignTestTokenParams): Promise<string
   const expiresAt = issuedAt + (params.lifetimeSeconds ?? 5 * SECONDS_PER_MINUTE);
   const claims = mergeClaims(params.claims ?? {});
   const builder = new SignJWT({ ...claims }).setProtectedHeader({
-    alg: params.algorithm ?? 'RS256',
+    alg: params.algorithm ?? params.key.algorithm,
     kid: params.key.keyId,
   });
   if (!('iat' in claims)) builder.setIssuedAt(issuedAt);

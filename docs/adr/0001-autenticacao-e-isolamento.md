@@ -140,11 +140,20 @@ novo previsto para a Fase 0b.
 | Item | Valor |
 |---|---|
 | JWKS | `createRemoteJWKSet(jwksUrl, { cacheMaxAge: 600_000, cooldownDuration: 30_000, timeoutDuration: 3_000 })` — chave nova (rotação no Keycloak) com `kid` desconhecido força nova busca após o cooldown; a chave antiga continua aceita enquanto o Keycloak a publicar como passiva |
-| `algorithms` | `['RS256']` — lista fechada; incluir outro algoritmo exige mudar este ADR |
+| `algorithms` | `['RS256', 'EdDSA']` — lista fechada; incluir outro algoritmo exige mudar este ADR (emenda de 2026-11-30 abaixo) |
 | `issuer` / `audience` | exatos, do env (§a) |
 | `clockTolerance` | 10 s |
 | `maxTokenAge` | `'15m'` (defesa contra token com `exp` longo emitido por configuração errada) |
 | `requiredClaims` | `['sub', 'exp', 'iat', 'iss', 'aud']`; depois do `jwtVerify`, um schema Zod valida `typ = 'Bearer'`, `azp = 'ativada-session'`, `sub` (até 255 caracteres), `email_verified = true`, `realm_access.roles` (array de strings) e, quando presentes, `acr` e `auth_time` |
+
+**Emenda de 2026-11-30 — EdDSA (Ed25519).** Todas as assinaturas de token do ecossistema migram de RSA
+para Ed25519 (decisão em `adatechnology-packages/.specs/features/cryptography/spec.md`): chave de 32 bytes,
+assinatura de 64, determinística, e o passo anterior à troca por ML-DSA (pós-quântico) que o NIST pede até
+2030. Durante a convivência a lista é `['RS256', 'EdDSA']`: o realm passa a assinar com o provedor
+`eddsa-generated` e mantém o `rsa-generated` passivo (publicado na JWKS) até o último token RS256 expirar;
+depois a lista volta a ter um item só, `['EdDSA']`, e o RSA sai do realm. O `jose` resolve a chave por `kid` e
+pela lista fechada; um token EdDSA que aponta para o `kid` da chave RSA é recusado
+(`test/access-token.contract.test.ts`).
 
 **Classificação dos erros — nenhum `catch` cai em "autenticado".** O resultado da verificação é uma
 união fechada (`authenticated | rejected(code) | unavailable`); o único caminho para `authenticated` é o

@@ -3,7 +3,8 @@ export const JWKS_CACHE_MAX_AGE_MILLISECONDS = 600_000;
 export const JWKS_COOLDOWN_MILLISECONDS = 30_000;
 export const JWKS_TIMEOUT_MILLISECONDS = 3_000;
 
-export const ACCEPTED_ALGORITHMS: readonly string[] = ['RS256'];
+// Convivência RS256 → EdDSA (Ed25519), ADR 0001 §b emenda de 2026-11-30: os dois até o realm trocar de chave.
+export const ACCEPTED_ALGORITHMS: readonly string[] = ['RS256', 'EdDSA'];
 export const REQUIRED_CLAIMS: readonly string[] = ['sub', 'exp', 'iat', 'iss', 'aud'];
 export const CLOCK_TOLERANCE_SECONDS = 10;
 export const MAX_TOKEN_AGE = '15m';
