@@ -155,6 +155,26 @@ describe('access token verification (ADR 0001 §b)', () => {
     expectRejected(await verifyAccessToken('aaa.bbb.ccc'), REJECTION_REASON.INVALID);
   });
 
+  test('accepts an EdDSA (Ed25519) token while the realm migrates from RS256', async () => {
+    const eddsaKey = await createTestSigningKey('key-eddsa', 'EdDSA');
+    jwks.publishKey(eddsaKey);
+    await Bun.sleep(JWKS_COOLDOWN_MILLISECONDS + 30);
+    const eddsaToken = await signTestToken({ key: eddsaKey });
+    expect((await verifyAccessToken(eddsaToken)).status).toBe(
+      TOKEN_VERIFICATION_STATUS.AUTHENTICATED,
+    );
+    const rsaToken = await signTestToken({ key: signingKey });
+    expect((await verifyAccessToken(rsaToken)).status).toBe(
+      TOKEN_VERIFICATION_STATUS.AUTHENTICATED,
+    );
+  });
+
+  test('rejects an EdDSA token whose kid points at the RSA key', async () => {
+    const eddsaKey = await createTestSigningKey(signingKey.keyId, 'EdDSA');
+    const token = await signTestToken({ key: eddsaKey });
+    expectRejected(await verifyAccessToken(token), REJECTION_REASON.INVALID);
+  });
+
   test('accepts a key published after rotation once the cooldown has passed', async () => {
     const rotatedKey = await createTestSigningKey('key-rotated');
     const token = await signTestToken({ key: rotatedKey });
